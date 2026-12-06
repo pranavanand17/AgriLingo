@@ -26,7 +26,7 @@ import requests
 import serial
 import torch
 
-# Keep CPU inference from creating excessive parallel memory allocations.
+
 torch.set_num_threads(4)
 try:
     torch.set_num_interop_threads(1)
@@ -54,7 +54,7 @@ WHISPER_DIR = Path(r"D:\Whispermodel")
 TRANSLATION_DIR = Path(r"D:\TranslationModels\nllb-200-distilled-600M")
 QWEN_DIR = Path(r"D:\llm_models\models--Qwen--Qwen2.5-0.5B-Instruct")
 
-SERIAL_PORT = "COM5"
+SERIAL_PORT = "COM3"
 SERIAL_BAUDRATE = 115200
 WEATHER_REFRESH_SECONDS = 900
 COLLECTION_NAME = "agril_ingo_content"
@@ -946,12 +946,15 @@ async function sendAudio() {
         answer.textContent = 'English answer: ' + data.rag_response;
         voiceOutput.appendChild(answer);
 
-        const player = document.createElement('audio');
-        player.controls = true;
-        player.src = 'data:' + data.audio_mime_type + ';base64,' + data.audio;
-        voiceOutput.appendChild(player);
-
-        statusText.textContent = 'Ready';
+        if (data.audio) {
+            const player = document.createElement('audio');
+            player.controls = true;
+            player.src = 'data:' + data.audio_mime_type + ';base64,' + data.audio;
+            voiceOutput.appendChild(player);
+            statusText.textContent = 'Ready';
+        } else {
+            statusText.textContent = 'Voice output unavailable (no internet). Showing text only.';
+        }
         await refreshEnvironment();
     } catch (error) {
         statusText.textContent = error.message;
@@ -1071,7 +1074,12 @@ def speech():
             "Tamil",
         )
 
-        audio_output = synthesize_tamil(tamil_response)
+        try:
+            audio_output = synthesize_tamil(tamil_response)
+            audio_base64 = base64.b64encode(audio_output).decode("ascii")
+        except Exception:
+            app.logger.warning("Tamil text-to-speech failed (no internet?)")
+            audio_base64 = None
 
         return jsonify({
             "transcript": transcript,
@@ -1079,7 +1087,7 @@ def speech():
             "rag_response": answer,
             "tamil_response": tamil_response,
             "sources": sources,
-            "audio": base64.b64encode(audio_output).decode("ascii"),
+            "audio": audio_base64,
             "audio_mime_type": "audio/mpeg",
         })
 
